@@ -1,0 +1,96 @@
+name: Daily Job Scrape
+
+on:
+  schedule:
+    # 매일 UTC 17:00 = KST 02:00
+    - cron: "0 17 * * *"
+  workflow_dispatch:
+
+jobs:
+  scrape:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install Google Chrome
+        run: |
+          wget -q -O - https://dl.google.com/linux/linux_signing_key.pub | sudo apt-key add -
+          echo "deb [arch=amd64] http://dl.google.com/linux/chrome/deb/ stable main" \
+            | sudo tee /etc/apt/sources.list.d/google-chrome.list
+          sudo apt-get update -q
+          sudo apt-get install -y google-chrome-stable
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt -r requirements-scraper.txt
+
+      # 이전 DB 복원 (artifact)
+      - name: Restore database
+        uses: actions/download-artifact@v4
+        with:
+          name: job-database
+          path: output/
+        continue-on-error: true
+
+      - name: Run scraper
+        env:
+          CI: "true"
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ secrets.GEMINI_MODEL }}
+          SARAMIN_API_KEY: ${{ secrets.SARAMIN_API_KEY }}
+          SERVICE_NAME: ${{ secrets.SERVICE_NAME }}
+          SERVICE_CONTACT: ${{ secrets.SERVICE_CONTACT }}
+          CRAWL_DELAY_MIN: "3"
+          CRAWL_DELAY_MAX: "7"
+        run: |
+          python main.py --sites 사람인 잡코리아 원티드 점핏 잡플래닛 링크드인 랠릿 카카오 네이버 토스 쿠팡
+          python -c "
+          from database import count_jobs, get_sources, DB_PATH
+          print(f'총 공고: {count_jobs()}건')
+          print(f'출처: {get_sources()}')
+          "
+
+      - name: Upload database artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: job-database
+          path: output/job_database.db
+          retention-days: 30
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: scrape-logs-${{ github.run_number }}
+          path: |
+            output/scraper.log
+            output/pipeline_stats.json
+          retention-days: 7
+
+      # DB를 Render에 업로드 (Render Deploy Hook + SSH/rsync 대신 간단히 GitHub에 커밋)
+      - name: Commit updated DB to repo
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add output/job_database.db output/pipeline_stats.json
+          if git diff --cached --quiet; then
+            echo "변경 없음"
+          else
+            git commit -m "chore: DB 업데이트 (#${{ github.run_number }})"
+            git push origin main
+          fi
+
+      # Render 재배포 트리거 (DB 갱신 후 API 서버가 최신 DB를 인식하도록)
+      - name: Trigger Render redeploy
+        if: env.RENDER_DEPLOY_HOOK != ''
+        env:
+          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        run: curl -s "$RENDER_DEPLOY_HOOK"

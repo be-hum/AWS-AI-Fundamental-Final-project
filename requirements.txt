@@ -1,0 +1,16 @@
+# FastAPI 백엔드 (배포용)
+fastapi==0.115.12
+uvicorn[standard]==0.34.3
+pydantic==2.13.4
+
+# 데이터 처리 & 검색
+pandas==2.2.3
+numpy==2.2.6
+scikit-learn==1.6.1
+rapidfuzz==3.14.5
+
+# LLM 쿼리 확장
+google-generativeai==0.8.6
+
+# 유틸리티
+python-dotenv==1.1.0
