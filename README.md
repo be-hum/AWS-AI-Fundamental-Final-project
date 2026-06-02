@@ -1,16 +1,16 @@
-# 🔐 IT/보안 채용 공고 대시보드
+# 🔐 SecurIT Portal — IT/보안 채용 공고 포털
 
-국내 주요 채용 사이트에서 IT·보안 관련 공고를 수집하고, 자연어 검색과 필터로 탐색할 수 있는 Streamlit 대시보드입니다.
+국내 주요 채용 사이트에서 IT·보안 관련 공고를 자동 수집하고, 자연어 검색과 필터로 탐색할 수 있는 채용 포털입니다.
 
-[![Streamlit App](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://be-hmn-job-scraper.streamlit.app)
+**FastAPI 백엔드 + React(Vite) 프론트엔드** 구조로 EC2에서 운영됩니다.
 
 ---
 
 ## 주요 기능
 
-- **자연어 검색** — "정보보안 경험 쌓고 싶어" 같은 자유로운 입력을 Gemini가 확장 후 TF-IDF 벡터 검색
+- **자연어 검색** — "정보보안 경험을 쌓고 싶어" 같은 자유로운 입력을 Gemini가 확장 후 TF-IDF 벡터 검색
 - **필터** — 출처 / 근무지 / 경력 / 기술 스택 / 인턴 전용
-- **통계 탭** — 출처별·기술스택 TOP 15·경력 분포·근무지 차트
+- **통계 대시보드** — 출처별·기술스택 TOP 15·경력 분포·근무지 차트
 - **11개 사이트 수집** — 사람인, 잡코리아, 원티드, 점핏, 잡플래닛, 링크드인, 랠릿, 카카오, 네이버, 토스, 쿠팡
 
 ---
@@ -19,37 +19,46 @@
 
 ```
 Job-Scraper/
-├── main.py                  # 수집 진입점 (CLI)
-├── pipeline.py              # 데이터 정제 파이프라인
-├── database.py              # SQLite DB 엔진 (upsert)
-├── config.py                # 전역 설정 + is_it_job() 필터
-├── utils.py                 # 공통 유틸리티
-├── requirements.txt         # Streamlit Cloud 배포용
-├── requirements-scraper.txt # 로컬 스크래핑 추가 패키지
-├── packages.txt             # Streamlit Cloud apt 패키지
-├── .env.example
+├── main.py                   # 수집 진입점 (CLI)
+├── pipeline.py               # 데이터 정제 파이프라인
+├── database.py               # SQLite DB 엔진 (upsert)
+├── categorizer.py            # 직무 카테고리 분류
+├── normalizers.py            # 회사명·마감일·URL 정규화
+├── config.py                 # 전역 설정 + is_it_job() 필터
+├── utils.py                  # 공통 유틸리티
+├── api.py                    # FastAPI 백엔드 (REST API)
+├── requirements.txt          # 백엔드 의존성 (FastAPI, uvicorn 등)
+├── requirements-scraper.txt  # 스크래핑 추가 의존성
+├── .env.example              # 환경변수 예시
 │
 ├── scrapers/
-│   ├── base.py              # curl_cffi 기반 BaseScraper
-│   ├── selenium_base.py     # SeleniumBase UC Mode 베이스
-│   ├── selenium_scrapers.py # Selenium 스크래퍼 5개 통합
-│   │                          (JobKorea, Jobplanet, Kakao, Toss, Rallit)
-│   ├── saramin.py           # 사람인 (HTML + Open API)
-│   ├── wanted.py            # 원티드 (JSON API)
-│   ├── jumpit.py            # 점핏 (JSON API)
-│   ├── linkedin.py          # 링크드인 (HTML)
-│   ├── naver.py             # 네이버 (HTML)
-│   └── coupang.py           # 쿠팡 (Greenhouse API)
+│   ├── base.py               # curl_cffi 기반 BaseScraper
+│   ├── selenium_base.py      # SeleniumBase UC Mode 베이스
+│   ├── selenium_scrapers.py  # Selenium 스크래퍼 5개 통합
+│   │                           (JobKorea, Jobplanet, Kakao, Toss, Rallit)
+│   ├── saramin.py            # 사람인 (HTML + Open API)
+│   ├── wanted.py             # 원티드 (JSON API)
+│   ├── jumpit.py             # 점핏 (JSON API)
+│   ├── linkedin.py           # 링크드인 (HTML)
+│   ├── naver.py              # 네이버 (HTML)
+│   ├── coupang.py            # 쿠팡 (Greenhouse API)
+│   └── registry.py           # 전체 스크래퍼 등록 테이블
 │
-├── dashboard/
-│   ├── app.py               # Streamlit UI
-│   ├── search_engine.py     # TF-IDF 검색 엔진
-│   ├── query_expander.py    # LLM 쿼리 확장 (Gemini/OpenAI/Bedrock)
-│   └── embedder.py          # 임베딩 추상 레이어
+├── frontend/                 # React + Vite 프론트엔드
+│   ├── src/
+│   │   ├── App.tsx           # 메인 앱 (검색·필터·페이지네이션)
+│   │   ├── components/
+│   │   │   ├── JobCard.tsx   # 공고 카드 컴포넌트
+│   │   │   ├── Sidebar.tsx   # 인기 공고 사이드바
+│   │   │   └── StatsView.tsx # 통계 대시보드 뷰
+│   │   ├── App.css           # 글로벌 스타일
+│   │   └── index.css
+│   ├── package.json
+│   └── vite.config.ts        # Vite 설정 (API 프록시: /api → :8000)
 │
-└── output/
-    ├── job_database.db      # SQLite DB (GitHub에 포함)
-    └── pipeline_stats.json  # 파이프라인 통계
+└── .github/
+    └── workflows/
+        └── scrape.yml        # GitHub Actions 자동 수집 (매일 KST 02:00)
 ```
 
 ---
@@ -72,84 +81,80 @@ Job-Scraper/
 
 ---
 
+## API 엔드포인트
+
+백엔드는 `uvicorn api:app --host 0.0.0.0 --port 8000`으로 실행됩니다.
+
+| 메서드 | 경로 | 설명 |
+|--------|------|------|
+| GET | `/api/jobs` | 공고 검색 + 필터 + 페이지네이션 |
+| GET | `/api/filters` | 출처·근무지·기술스택·경력 옵션 |
+| GET | `/api/stats` | 통계 데이터 |
+| GET | `/api/jobs/popular` | 카테고리별 인기 공고 |
+| GET | `/api/health` | 헬스체크 |
+
+---
+
 ## 로컬 실행
 
 ### 1. 환경 설정
 
 ```bash
-# 대시보드만 실행할 경우
+# 환경변수 설정
+cp .env.example .env
+# .env 파일 열어 API 키 입력
+```
+
+### 2. 백엔드 실행
+
+```bash
 pip install -r requirements.txt
 
-# 스크래핑까지 실행할 경우
-pip install -r requirements.txt -r requirements-scraper.txt
+# 스크래핑까지 실행할 경우 추가 설치
+pip install -r requirements-scraper.txt
+
+uvicorn api:app --host 0.0.0.0 --port 8000 --reload
 ```
 
-`.env.example`을 `.env`로 복사 후 API 키 입력:
+### 3. 공고 수집
 
 ```bash
-copy .env.example .env
-```
-
-### 2. 공고 수집
-
-```bash
-# 전체 사이트 수집 → 정제 → DB 저장 (한 번에)
+# 전체 사이트 수집 → 정제 → DB 저장
 python main.py
 
 # 특정 사이트만
 python main.py --sites 원티드 점핏 사람인
 
-# CSV 백업 모드
-python main.py --csv
-
-# 스케줄 모드 (매일 새벽 2시)
-python main.py --schedule
+# 동시 실행 수 조절 (Selenium 사이트는 1~2 권장)
+python main.py --workers 2
 ```
 
-### 3. 대시보드 실행
+### 4. 프론트엔드 실행
 
 ```bash
-python -m streamlit run dashboard/app.py
+cd frontend
+npm install
+npm run dev
 ```
 
-→ http://localhost:8501
+→ http://localhost:5173 (Vite가 `/api` 요청을 `localhost:8000`으로 프록시)
 
 ---
 
-## Streamlit Cloud 배포
+## GitHub Actions 자동 수집
 
-### 배포 설정 파일
+`.github/workflows/scrape.yml`이 **매일 KST 02:00 (UTC 17:00)**에 실행됩니다.
 
-| 파일 | 역할 |
-|------|------|
-| `requirements.txt` | pip 패키지 (대시보드 전용) |
-| `packages.txt` | apt 패키지 |
+필요한 Secrets:
 
-### Secrets 설정
-
-Streamlit Cloud → 앱 Settings → **Secrets** 에 아래 내용 입력:
-
-```toml
-GEMINI_API_KEY = "your_gemini_api_key"
-GEMINI_MODEL   = "gemini-2.0-flash-lite"
-
-# 선택 사항
-# SARAMIN_API_KEY = "your_saramin_api_key"
-# OPENAI_API_KEY  = "sk-..."
-```
-
-> Gemini API 키가 없으면 규칙 기반 폴백으로 자동 전환되어 검색은 동작합니다.
-
-### DB 업데이트 방법
-
-Streamlit Cloud는 스크래핑을 실행하지 않으므로, 로컬에서 수집 후 DB를 커밋해서 배포합니다:
-
-```bash
-python main.py                        # 로컬에서 수집
-git add output/job_database.db
-git commit -m "chore: DB 업데이트"
-git push                              # Cloud가 자동으로 Reboot
-```
+| Secret | 설명 |
+|--------|------|
+| `GEMINI_API_KEY` | Gemini 쿼리 확장 LLM |
+| `GEMINI_MODEL` | 사용할 Gemini 모델 (기본: `gemini-2.0-flash-lite`) |
+| `SARAMIN_API_KEY` | 사람인 Open API (없으면 HTML 폴백) |
+| `SERVICE_NAME` | 크롤러 식별용 서비스명 |
+| `SERVICE_CONTACT` | 크롤러 식별용 연락처 이메일 |
+| `RENDER_DEPLOY_HOOK` | (선택) Render 재배포 훅 URL |
 
 ---
 
@@ -157,12 +162,13 @@ git push                              # Cloud가 자동으로 Reboot
 
 | 변수 | 설명 | 기본값 |
 |------|------|--------|
-| `GEMINI_API_KEY` | Gemini 쿼리 확장 LLM | — |
+| `GOOGLE_API_KEY` | Gemini 쿼리 확장 LLM | — |
 | `GEMINI_MODEL` | 사용할 Gemini 모델 | `gemini-2.0-flash-lite` |
 | `SARAMIN_API_KEY` | 사람인 Open API (없으면 HTML 폴백) | — |
-| `CHROME_BIN` | Chrome 실행파일 경로 (자동 감지 실패 시) | — |
+| `CHROME_BINARY_PATH` | Chrome 실행파일 경로 (자동 감지 실패 시) | — |
 | `CRAWL_DELAY_MIN` | 요청 간 최소 대기 (초) | `3` |
 | `CRAWL_DELAY_MAX` | 요청 간 최대 대기 (초) | `7` |
+| `ALLOWED_ORIGIN` | CORS 허용 추가 Origin (배포 시 프론트 URL) | — |
 
 ---
 
@@ -170,13 +176,14 @@ git push                              # Cloud가 자동으로 Reboot
 
 | 영역 | 라이브러리 |
 |------|-----------|
+| 백엔드 | `FastAPI` + `uvicorn` |
+| 프론트엔드 | `React` + `TypeScript` + `Vite` |
 | HTTP 요청 | `curl_cffi` (TLS 지문 모사) |
 | Selenium | `SeleniumBase` UC Mode |
 | 중복 제거 | `rapidfuzz` (Fuzzy Matching 90%) |
 | 검색 | `scikit-learn` TF-IDF (char n-gram) |
 | LLM | `google-generativeai` (Gemini) |
 | DB | SQLite (`database.py` upsert) |
-| 대시보드 | `streamlit` + `plotly` |
 
 ---
 
@@ -184,5 +191,4 @@ git push                              # Cloud가 자동으로 Reboot
 
 - 각 사이트의 이용약관을 준수하세요.
 - `--workers` 기본값은 3입니다. Selenium 사이트는 1~2 권장.
-- 로그는 `output/scraper.log`에 저장됩니다.
-- `output/job_database.db`는 GitHub에 포함되어 있어 배포 즉시 데이터를 확인할 수 있습니다.
+- DB 파일(`output/job_database.db`)과 로그는 `.gitignore`에 포함되어 있습니다.
